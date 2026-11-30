@@ -1,3 +1,8 @@
+> These maintainer notes are kept as a record.
+> The [README](README.md) is the user guide.
+>
+> Run the tests from the repo root with `node --test scripts/file-lesson-records.test.js`.
+
 # Adding a new slash command
 
 Checklist for adding a command to `commands/`, based on real problems hit while building
@@ -55,7 +60,7 @@ claude plugin validate ./commands
 claude plugin validate ./skills
 ```
 
-This is not hypothetical. `agents/routine.md` shipped for months with a description
+This is not hypothetical. `agents/routine.md` shipped for almost four weeks with a description
 containing an unquoted `: ` — YAML's most common failure — so its **entire frontmatter block failed
 to parse**. Name, description, `model` and `tools` all fell back to defaults. The consequences were
 invisible from anywhere except a session's own agent listing: the cheapest and most-used lane ran
@@ -114,7 +119,7 @@ Three reasons, all evidenced rather than assumed:
 
 They are also a *user* of the plugin, not only its author — so their friction is product evidence, not just
 a preference. Treat their reasoning as a first-class input to be captured, not an approval to be
-collected. See `research-self-review-designs.md` in the notes repo for sources.
+collected. The sources are in private maintainer notes, not published.
 
 ## 6. PR triage: two buckets, and nothing is closed without them
 
@@ -199,7 +204,7 @@ This is a shortcut that saves them the question later, never an obligation: if t
 notes repo, and interviews only when there is something to learn:
 
 - **a rejection** (highest signal available: something was wrong and only they know what),
-- **an approval that overrides an reviewer finding** (the reviewer was wrong, or a premise was not
+- **an approval that overrides a reviewer finding** (the reviewer was wrong, or a premise was not
   binding),
 - **an approval where they edited something first** (the edit is the feedback).
 

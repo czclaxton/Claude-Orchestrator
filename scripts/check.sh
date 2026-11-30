@@ -2,7 +2,7 @@
 # Structural checks for the claude-orchestrator plugin repo.
 #
 # Scope: mechanical facts about the shipped files only. Nothing here runs a model
-# or asserts anything about whether a lane behaves correctly. See TEST-SUITE-PLAN.md.
+# or asserts anything about whether a lane behaves correctly. The checks are defined below.
 #
 # Usage:  bash scripts/check.sh            # compares version against origin/master
 #         BASE_REF=master bash scripts/check.sh
