@@ -13,7 +13,7 @@ Claude Orchestrator is a Claude Code plugin. The main session acts as the *archi
 
 > Unofficial personal tool. Not affiliated with or endorsed by Anthropic. "Claude", "Opus", "Sonnet", and "Fable" are Anthropic's model names, used here only to describe which model each lane runs on.
 
-**Status** — v1.0.38. The author still uses it daily. No further work is planned.
+**Status** — v1.0.39. The author still uses it daily. No further work is planned.
 
 ## What is code here?
 

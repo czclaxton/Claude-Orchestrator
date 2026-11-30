@@ -216,7 +216,7 @@ test('race fixture causes an actual rejected push', t => {
   race(f);
   const result = spawnSync('git', ['-C', f.local, 'push', '--porcelain', 'origin', 'HEAD:refs/heads/main'], { env: f.env, encoding: 'utf8' });
   assert.notEqual(result.status, 0);
-  assert.match(result.stdout, /\[(?:remote )?rejected\] \((?:fetch first|non-fast-forward|failed to update ref)\)/);
+  assert.match(result.stdout, /\[(?:remote )?rejected\] \((?:fetch first|non-fast-forward|failed to update ref|incorrect old value provided)\)/);
 });
 
 test('blocked untracked file does not block another clean record', t => {
