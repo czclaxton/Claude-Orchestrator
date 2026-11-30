@@ -247,7 +247,7 @@ function run() {
     const pushed = git(['push', '--porcelain', remote, `HEAD:refs/heads/${branch}`]);
     if (pushed.ok) { status('OK: records pushed'); return; }
     if (retried) stop('retry');
-    if (!/\[(?:remote )?rejected\] \((?:fetch first|non-fast-forward|failed to update ref)\)/.test(pushed.bytes.toString('utf8'))) stop('push');
+    if (!/\[(?:remote )?rejected\] \((?:fetch first|non-fast-forward|failed to update ref|incorrect old value provided)\)/.test(pushed.bytes.toString('utf8'))) stop('push');
     status('REJECTED: push rejected; checking remote advance');
     retried = true;
     const previous = tip;

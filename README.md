@@ -1,23 +1,41 @@
 # Claude Orchestrator
 
-**Opus runs the show. Cheaper typing where it's safe, escalation where it matters, and an reviewer review before anything ships.**
+[![Tests](https://github.com/czclaxton/Claude-Orchestrator/actions/workflows/test.yml/badge.svg)](https://github.com/czclaxton/Claude-Orchestrator/actions/workflows/test.yml)
 
-> Unofficial personal tool. Not affiliated with or endorsed by Anthropic. "Claude", "Opus", "Sonnet", and "Fable" are Anthropic's model names, used here only to describe which model each lane runs on.
-
-Claude Code lets every subagent run on a different model — and lets the session itself run on a different model than its subagents. This plugin exploits that with the **architect pattern**: your session runs on **Opus**, acting as a full-time architect. It owns requirements, decomposition, specs, and verification — routes every implementation task to the cheapest lane adequate for it — and gets an **reviewer** review of the finished work before calling anything done:
+Claude Orchestrator is a Claude Code plugin. The main session acts as the *architect*: it writes a five-part spec for each implementation task and routes it to one of three model lanes. Before the session reports done, a read-only `reviewer` checks the accumulated diff against the spec.
 
 | Lane | Model | Invocation | Route here when |
 |---|---|---|---|
-| Routine | **Sonnet** | `routine` agent (default) | The spec fully determines the outcome — boilerplate, wiring, CRUD, mechanical edits |
+| Routine | **Sonnet** | `routine` agent (default) | The spec fully determines the outcome: boilerplate, wiring, CRUD, mechanical edits |
 | Complex | **Opus** | `complex` agent | Judgment the spec can't capture decides the outcome, but a wrong call is cheap to catch: non-trivial algorithms, hard debugging, real design choices |
-| Critical | **Fable** | `critical` agent | That, **and** mistakes are expensive or hard to reverse: subtle concurrency, security-sensitive paths, data migrations, wide-blast-radius refactors |
-| Review | **Opus** | `reviewer` agent | Commitment boundaries, and **always once at the end** — the reviewer reviews the accumulated changes before the architect reports done. Raise this pin to Fable if your plan includes it |
+| Critical | **Fable** | `critical` agent | That, **and** mistakes are expensive or hard to reverse: concurrency, security-sensitive paths, data migrations, wide refactors |
+| Review | **Opus** | `reviewer` agent | Before commitment boundaries, and always once at the end of a deliverable |
 
-Tokens route by stakes: Opus emits judgment and specs, Sonnet emits the bulk of the mechanical code, Opus itself absorbs judgment calls that don't carry real risk, and Fable — the most expensive model available — is spent only where it changes outcomes: the highest-stakes implementations. The final review defaults to Opus so the pattern costs nothing extra on any plan; raise it to Fable if yours includes it.
+> Unofficial personal tool. Not affiliated with or endorsed by Anthropic. "Claude", "Opus", "Sonnet", and "Fable" are Anthropic's model names, used here only to describe which model each lane runs on.
 
-The plugin ships the **orchestration skill** — the routing doctrine that teaches the session when to use each lane, the cost discipline that keeps expensive-model token volume minimal (emit judgment not volume, keep context lean, reason once then hand off), the five-part spec contract that makes context-free delegation safe, and the verification rules that keep every lane honest.
+**Status** — v1.0.39. The author still uses it daily. No further work is planned.
 
-Every delegation carries all five parts, because the lane shares none of your conversation:
+## What is code here?
+
+- [hooks/session-start.js](hooks/session-start.js) reports testing mode and missed session handoffs. It calls [hooks/version-check.js](hooks/version-check.js) to check for plugin updates.
+- [scripts/file-lesson-records.js](scripts/file-lesson-records.js) scans, commits and pushes lesson records. Its [23 `node:test` cases](scripts/file-lesson-records.test.js) include a rejected push between two Git clones and unstaging a record after a failed commit.
+- [scripts/check.sh](scripts/check.sh) runs structural checks. [scripts/sync-plugin.sh](scripts/sync-plugin.sh) syncs the local plugin installation.
+
+Run the tests from the repo root:
+
+```sh
+node --test scripts/file-lesson-records.test.js
+```
+
+The agents, commands and skills are Markdown instructions that Claude Code loads. Where they talk about cost, they state design intent; nothing has been measured. An unquoted colon followed by a space in one agent's frontmatter silently disabled its model and tool settings. A controlled comparison with another agent in the same session isolated the cause. [Read the debugging account.](CONTRIBUTING.md#3-bump-the-plugin-version-every-time)
+
+## Origin
+
+This project started in August 2026 from the MIT-licensed [DannyMac180/fable-advisor](https://github.com/DannyMac180/fable-advisor) plugin, which supplied the lane-routing pattern, the reviewer agent and the core of the orchestration skill. Later commits added the lesson-filing script and tests, session hooks, the `/wrap-up`, `/catch-up` and `/plan` commands, opt-in testing mode, and instructions for using external engines. They also changed the final review's default model from Fable to Opus.
+
+## The five-part spec
+
+Each implementation lane starts without the session's conversation, so the session includes all five parts in the handoff:
 
 1. **Objective** — what to build or change, one paragraph
 2. **Files** — exact paths to create or modify
@@ -57,8 +75,8 @@ Then start your session as the architect:
 
 ## Requirements
 
-- **Claude Code**, with access to at least one Claude model. The plugin maps **roles to models**, not to subscription plans: each lane names the model it wants, and you point it at whatever your account actually offers. Mix them however suits the work — a cheap model for mechanical tasks, a stronger one for judgment, whatever combination you have. The shipped defaults land on models most accounts include; only `critical` asks for Fable, and that is a deliberate one-off escalation rather than a lane you reach by default. Check what your account offers and set the pins in `agents/*.md` accordingly.
-- Heads-up: if a pinned Claude model isn't available on your account, Claude Code silently falls back to your session model — the pattern degrades quietly rather than erroring. If results feel unremarkable, check your plan and the pins in `agents/*.md`.
+- **Claude Code**, with access to at least one Claude model. Set the model in each agent's frontmatter to one your account can use.
+- If a pinned model is unavailable, Claude Code falls back to the session model. Check the session's agent listing to see which model a lane uses.
 - Heads-up, separately: a global `"model": "opusplan"` setting in `~/.claude/settings.json` (Opus while planning, Sonnet during execution) silently demotes the architect to Sonnet the moment it starts delegating — the exact opposite of what this pattern assumes. Use a plain `"model": "opus"` instead if you're running this plugin.
 
 Model resolution order in Claude Code: `CLAUDE_CODE_SUBAGENT_MODEL` env var → per-invocation `model` parameter → agent frontmatter → session model.
@@ -67,23 +85,22 @@ Model resolution order in Claude Code: `CLAUDE_CODE_SUBAGENT_MODEL` env var → 
 
 ## Use it
 
-With the session on Opus, just ask for work — the orchestration skill routes it:
+With the session on Opus, ask for work. To write a spec first, run:
 
 ```
-Add rate limiting to our public API. Design it, delegate the
-implementation, and verify the evidence before you call it done.
+/claude-orchestrator:plan
 ```
 
-The architect writes the spec, picks the lane (rate limiting touches concurrency — a good case for `critical`, or `complex` if the blast radius is contained), reads the diff and verification evidence when the report comes back, sends the finished work to `reviewer` for the final review, and only then reports done.
+The planning command asks about unresolved decisions and writes the five-part spec. When you ask for implementation, the session selects a lane, reads its diff and checks its verification evidence.
 
 To make the doctrine always-on, add one line to your project's `CLAUDE.md`:
 
 ```
 You are the architect — minimize your own token volume. Delegate all
 implementation through the orchestration skill's routing table (never
-type code yourself), delegate broad codebase exploration to cheap
+type code yourself), delegate broad codebase exploration to
 read-only agents, verify evidence before accepting any lane's report,
-and get an reviewer review before reporting any deliverable done.
+and ask a reviewer to check the diff before reporting any deliverable done.
 ```
 
 ## Starting and ending a session: /wrap-up and /catch-up
@@ -112,42 +129,25 @@ the local scan; never publish that list. You can create or delete the config fil
 
 ## Commitment boundaries and the final review
 
-Even the architect gets a second opinion. The `reviewer` agent is a read-only skeptic — consulted before architecture decisions, migrations, API designs, whenever a problem has resisted two attempts, and **always once at the end of a deliverable**, where it reads the accumulated diff with fresh eyes, against the stated goal rather than the conversation, and returns ship / fix-first / rethink. It never implements. One honest limit: every lane here is a Claude model, so this is a fresh-context check, not an independent-model one — it catches assumptions the session accumulated, not blind spots the whole family shares. If you also use another vendor's coding agent (Codex CLI, for example), name it and its role in your own `CLAUDE.md`: the architect will then run it as a second, independent reviewer beside this one, or hand it fully specified tasks, and announce each dispatch. See *External engines* in the orchestration skill.
+The session consults the `reviewer` before architecture decisions, migrations and API designs, and when a problem has resisted two attempts. At the end of every deliverable, the reviewer reads the accumulated diff in a fresh context and returns one of three verdicts: ship, fix first or rethink.
+
+All four agents use Claude models by default, so the final review is a fresh-context check, not an independent one: it catches assumptions the session built up, not blind spots that all Claude models share. To add another vendor's coding agent, name it and its role in your `CLAUDE.md`. The session can ask it for a second review or give it a fully specified implementation task. [External engine instructions](skills/orchestration/SKILL.md#external-engines-optional)
 
 ## Choosing your models
 
-The plugin assigns **roles**, not plans. Each lane names the model it wants, and you decide which
-model fills each role — mix them however suits your work and whatever your account offers.
-
-The shipped defaults are chosen so that every lane the router lands in on its own runs on a model
-most accounts include. The `reviewer` review runs on every deliverable, so it defaults to Opus rather
-than the most expensive model available: a mandatory step should not carry a premium charge.
-`critical` is the exception — it asks for Fable deliberately, as a one-off escalation for
-work that is both judgment-heavy and expensive to get wrong, never a lane the router reaches by
-itself. If that model costs you extra, reserve it or route those tasks to `complex`
-instead.
-
-**To change any assignment,** edit the `model:` line in the relevant file under `agents/`:
+To change a lane's model, edit the `model:` line in its file under `agents/`. For example, to use Fable for final review, set this line in `agents/reviewer.md`:
 
 ```
 model: fable
 ```
 
-If your account includes a stronger model than a default assumes, raising the `reviewer` pin is the
-single highest-value change — it is the one lane that runs on every deliverable.
-
-**One rough edge, stated plainly:** the copy of `agents/*.md` your sessions actually load lives in
-the plugin cache under `~/.claude/plugins/cache/`, and `claude plugin update` replaces that
-directory. An edit made there survives until your next update and then silently reverts. To make a
-change stick, either fork this repo and point your marketplace at the fork, or wait for the plugin to
-expose these as configurable options — the plugin manifest format supports user-set values that
-persist across updates, and this plugin does not declare any yet.
+Sessions load agent files from `~/.claude/plugins/cache/`. A plugin update replaces edits made there. To keep your settings across updates, fork this repo, edit the agent files in your fork and point your marketplace at it.
 
 ## FAQ
 
 **Does this work on claude.ai?** No — subagent model routing is Claude Code only (CLI, desktop, VS Code, web).
 
-**Why not just run everything on Fable?** You can. It's excellent. It's also the most expensive lane per token, and most of a session's tokens are orchestration and implementation mechanics that Sonnet and Opus handle at near-parity for far less. Spend the premium where it changes outcomes: genuinely high-stakes tasks and the final review.
+**Why does final review default to Opus?** Every deliverable gets a review, and on plans where Fable is pay-as-you-go a Fable pin would bill for each one. Opus is included in every current plan. Raise the pin if yours includes Fable. The author has not measured the cost or quality of these model assignments.
 
 ## License
 
